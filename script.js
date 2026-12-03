@@ -1,10 +1,11 @@
 
 
+
+
 let map;
-let demoMarker;
+let streetLayer;
 let searchMarker;
 let selectedLocation;
-
 
 
 const demoStreet = {
@@ -12,14 +13,21 @@ const demoStreet = {
   borough: "Manhattan, NYC",
   latitude: 40.7765,
   longitude: -73.9805,
-  sidewalk: "14.8 ft",
+  sidewalk: "N/A",
   roadbed: "N/A",
   row: "N/A",
-  note: "Demonstration measurement only. Real GIS data not yet connected."
+  note: "Real measurements are not connected yet."
 };
 
 
-selectedLocation = { ...demoStreet };
+selectedLocation = {
+  name: "Select a street segment",
+  borough: "New York City",
+  sidewalk: "N/A",
+  roadbed: "N/A",
+  row: "N/A",
+  note: "Click a blue street segment to view its information."
+};
 
 
 
@@ -30,7 +38,14 @@ function showPage(pageId) {
     page.classList.remove("active");
   });
 
-  document.getElementById(pageId).classList.add("active");
+  const selectedPage = document.getElementById(pageId);
+
+  if (!selectedPage) {
+    console.error("Page not found:", pageId);
+    return;
+  }
+
+  selectedPage.classList.add("active");
 
   document.querySelectorAll(".nav-link").forEach(button => {
     button.classList.toggle(
@@ -41,11 +56,11 @@ function showPage(pageId) {
 
   window.scrollTo(0, 0);
 
+  updateMeasurements();
+
   if (pageId === "explore") {
     setTimeout(initializeMap, 100);
   }
-
-  updateMeasurements();
 }
 
 
@@ -53,64 +68,159 @@ function showPage(pageId) {
 
 function initializeMap() {
 
+ 
   if (!map) {
 
-    map = L.map("map").setView(
+    map = L.map("map", {
+      zoomControl: true
+    }).setView(
       [40.7765, -73.9805],
       15
     );
 
+   
+
     L.tileLayer(
-      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {
-        attribution: "&copy; OpenStreetMap contributors",
-        maxZoom: 19
-      }
-    ).addTo(map);
+  `https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png?key=${encodeURIComponent(window.CARTO_API_KEY || "")}`,
+  {
+    attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+    maxZoom: 20
+  }
+).addTo(map);
 
-   
-
-    demoMarker = L.marker([
-      demoStreet.latitude,
-      demoStreet.longitude
-    ]).addTo(map);
-
-    demoMarker.bindPopup(
-      "West 70th Street<br>" +
-      "Demo sidewalk width: 14.8 ft<br>" +
-      "Click this marker to select."
-    );
-
-    demoMarker.on("click", function() {
-      selectedLocation = { ...demoStreet };
-      updateMeasurements();
-    });
-
-   
-
-    map.on("click", function(event) {
-
-      selectedLocation = {
-        name: "Selected Map Location",
-        borough: "NYC",
-        latitude: event.latlng.lat,
-        longitude: event.latlng.lng,
-        sidewalk: "N/A",
-        roadbed: "N/A",
-        row: "N/A",
-        note: "No verified measurements are available for this location."
-      };
-
-      updateMeasurements();
-
-      document.getElementById("map-coordinates").textContent =
-        event.latlng.lat.toFixed(5) + ", " +
-        event.latlng.lng.toFixed(5);
-    });
+    
+    loadStreetSegments();
   }
 
-
+ 
   map.invalidateSize();
+}
+
+
+
+
+async function loadStreetSegments() {
+
+  try {
+
+    console.log("Loading street dataset...");
+
+    const response = await fetch(
+      "./data/streets.geojson"
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        "Failed to load streets.geojson"
+      );
+    }
+
+    const data = await response.json();
+
+   
+    streetLayer = L.geoJSON(data, {
+
+      
+      style: {
+        color: "#1769b2",
+        weight: 6,
+        opacity: 0.9
+      },
+
+     
+      bubblingMouseEvents: false,
+
+      
+      onEachFeature: function(feature, layer) {
+
+        layer.on("click", function(event) {
+
+          
+          if (event.originalEvent) {
+            L.DomEvent.stopPropagation(
+              event.originalEvent
+            );
+          }
+
+          const properties = feature.properties || {};
+
+          const streetName =
+            properties.Street || "Unnamed Street";
+
+          const segmentID =
+            properties.SegmentID || "Unknown";
+
+          console.log(
+            "Clicked street:",
+            streetName,
+            "Segment ID:",
+            segmentID
+          );
+
+         
+          selectedLocation = {
+            name: streetName,
+            borough: "New York City",
+            sidewalk: "N/A",
+            roadbed: "N/A",
+            row: "N/A",
+            note:
+              "Segment ID: " + segmentID +
+              " | Width measurements are not connected yet."
+          };
+
+         
+          updateMeasurements();
+
+          
+          streetLayer.resetStyle();
+
+         
+          layer.setStyle({
+            color: "#f59e0b",
+            weight: 9,
+            opacity: 1
+          });
+
+          
+          layer.bringToFront();
+
+        });
+      }
+
+    }).addTo(map);
+
+
+  
+    const bounds = streetLayer.getBounds();
+
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, {
+        padding: [20, 20]
+      });
+    }
+
+    console.log(
+      "Successfully loaded",
+      streetLayer.getLayers().length,
+      "street segments."
+    );
+
+  } catch (error) {
+
+    console.error(
+      "Error loading street segments:",
+      error
+    );
+
+    const status =
+      document.getElementById("search-status");
+
+    if (status) {
+      status.textContent =
+        "Unable to load street data. Check streets.geojson.";
+    }
+  }
 }
 
 
@@ -120,6 +230,7 @@ function updateMeasurements() {
 
   const street = selectedLocation;
 
+ 
   document.getElementById("selected-street").textContent =
     street.name;
 
@@ -138,6 +249,7 @@ function updateMeasurements() {
   document.getElementById("measurement-note").textContent =
     street.note;
 
+  
   document.getElementById("detail-street").textContent =
     street.name + ", " + street.borough;
 
@@ -159,34 +271,63 @@ function updateMeasurements() {
 
 async function searchStreet() {
 
-  const input = document.getElementById("search");
+  const input =
+    document.getElementById("search");
+
   const query = input.value.trim();
-  const status = document.getElementById("search-status");
+
+  const status =
+    document.getElementById("search-status");
 
   if (!query) {
-    status.textContent = "Please enter a street or location.";
+    status.textContent =
+      "Please enter a street name.";
     return;
   }
 
+ 
+  if (streetLayer) {
 
+    let foundLayer = null;
 
-  if (/^(west\s*)?(70th|70)\s*(street|st)?$/i.test(query)) {
+    streetLayer.eachLayer(function(layer) {
 
-    selectedLocation = { ...demoStreet };
-    updateMeasurements();
+      if (foundLayer) return;
 
-    map.setView(
-      [demoStreet.latitude, demoStreet.longitude],
-      16
-    );
+      const properties =
+        layer.feature.properties || {};
 
-    demoMarker.openPopup();
+      const streetName =
+        (properties.Street || "").toLowerCase();
 
-    status.textContent = "Demonstration street selected.";
-    return;
+      if (streetName.includes(query.toLowerCase())) {
+        foundLayer = layer;
+      }
+
+    });
+
+    if (foundLayer) {
+
+      const bounds = foundLayer.getBounds();
+
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, {
+          maxZoom: 17,
+          padding: [40, 40]
+        });
+      }
+
+     
+      foundLayer.fire("click");
+
+      status.textContent =
+        "Street found in the loaded GIS dataset.";
+
+      return;
+    }
   }
 
-  
+ 
 
   status.textContent = "Searching NYC...";
 
@@ -206,14 +347,16 @@ async function searchStreet() {
     const response = await fetch(url);
 
     if (!response.ok) {
-      throw new Error("Geocoding service unavailable");
+      throw new Error(
+        "Search service unavailable."
+      );
     }
 
     const results = await response.json();
 
     if (results.length === 0) {
       status.textContent =
-        "No matching NYC location found. Try a more specific street name.";
+        "No NYC location found. Try another street.";
       return;
     }
 
@@ -224,13 +367,12 @@ async function searchStreet() {
 
     selectedLocation = {
       name: query,
-      borough: result.display_name,
-      latitude: lat,
-      longitude: lng,
+      borough: "NYC",
       sidewalk: "N/A",
       roadbed: "N/A",
       row: "N/A",
-      note: "Location found. GIS width measurements are not yet available."
+      note:
+        "Location found, but width data is not available."
     };
 
     updateMeasurements();
@@ -241,37 +383,40 @@ async function searchStreet() {
       map.removeLayer(searchMarker);
     }
 
-    searchMarker = L.marker([lat, lng]).addTo(map);
+    searchMarker = L.marker(
+      [lat, lng]
+    ).addTo(map);
 
-  
     searchMarker.bindPopup(
       document.createTextNode(result.display_name)
     ).openPopup();
 
     status.textContent =
-      "Location found. No verified width measurements available.";
+      "Location found. No verified measurements available.";
 
   } catch (error) {
 
-    console.error("Search error:", error);
+    console.error(
+      "Street search error:",
+      error
+    );
 
     status.textContent =
-      "Search is unavailable right now. Please try again.";
+      "Search unavailable. Please try again.";
   }
 }
 
 
 
 
-document.getElementById("search").addEventListener(
-  "keydown",
-  function(event) {
+document.getElementById("search")
+  .addEventListener("keydown", function(event) {
 
     if (event.key === "Enter") {
       searchStreet();
     }
-  }
-);
+
+  });
 
 
 
