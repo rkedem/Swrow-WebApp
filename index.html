@@ -11,7 +11,6 @@
 </head>
 <body>
 
- 
   <header class="navbar">
     <div class="nav-container">
       <a href="#" class="logo" onclick="showPage('home'); return false;">
@@ -27,7 +26,7 @@
     </div>
   </header>
 
-
+ 
   <section id="home" class="page active">
     <div class="hero">
       <div class="hero-content">
@@ -36,8 +35,8 @@
         <h1>Understanding NYC streets, one segment at a time.</h1>
 
         <p>
-          Explore street, sidewalk, roadbed, and right-of-way
-          measurements using interactive geographic maps.
+          Explore sidewalk, roadbed, and right-of-way
+          measurements using an interactive geographic map.
         </p>
 
         <button class="btn-primary" onclick="showPage('explore')">
@@ -75,7 +74,7 @@
       <div class="feature-card">
         <div class="feature-icon">🗺️</div>
         <h3>Interactive Street Map</h3>
-        <p>Navigate NYC streets using an interactive geographic map.</p>
+        <p>Explore selected street segments within the Upper West Side of Manhattan.</p>
       </div>
 
       <div class="feature-card">
@@ -92,18 +91,19 @@
     </div>
   </section>
 
+
   <section id="explore" class="page dashboard-page">
     <div class="page-heading">
       <h1>Explore NYC Streets</h1>
-      <p>Search for a street or select a location to explore available width measurements.</p>
+      <p>Search for a street or select a street segment to explore available width measurements.</p>
     </div>
 
     <div class="dashboard">
 
-      <!-- LEFT SIDEBAR -->
+      
       <aside class="sidebar">
         <h2>Street Explorer</h2>
-        <p class="muted">Find a street in New York City.</p>
+        <p class="muted">Explore streets within the current study area.</p>
 
         <label for="search">Search Street</label>
         <div class="search-group">
@@ -120,7 +120,7 @@
         <div class="sidebar-divider"></div>
 
         <div class="selected-label">SELECTED LOCATION</div>
-        <h3 id="selected-street">West 70th Street</h3>
+        <h3 id="selected-street">No street selected</h3>
         <p id="selected-borough" class="muted">Manhattan, NYC</p>
 
         <div class="sidebar-divider"></div>
@@ -129,7 +129,7 @@
 
         <div class="metric-card primary-metric">
           <span>Sidewalk Width</span>
-          <strong id="sidewalk-width">14.8 ft</strong>
+          <strong id="sidewalk-width">N/A</strong>
         </div>
 
         <div class="metric-grid">
@@ -145,7 +145,7 @@
         </div>
 
         <p id="measurement-note" class="measurement-note">
-          Demonstration measurement only. Real GIS data not yet connected.
+          Select a street segment to view available measurements.
         </p>
 
         <button class="btn-outline full-width" onclick="showPage('measurements')">
@@ -153,12 +153,12 @@
         </button>
       </aside>
 
-      
+      <!-- MAP PANEL -->
       <div class="map-panel">
         <div class="map-toolbar">
           <div>
             <h3>Interactive Street Map</h3>
-            <p>NYC • OpenStreetMap</p>
+            <p>Upper West Side • Manhattan, NYC</p>
           </div>
           <span class="map-tag">Map Explorer</span>
         </div>
@@ -166,14 +166,14 @@
         <div id="map"></div>
 
         <div class="map-footer">
-          <span>Click a location on the map to inspect it.</span>
+          <span>Select a street segment to inspect its measurements.</span>
           <span id="map-coordinates">Manhattan, NYC</span>
         </div>
       </div>
     </div>
   </section>
 
- 
+  <!-- MEASUREMENTS PAGE -->
   <section id="measurements" class="page content-page">
     <button class="back-link" onclick="showPage('explore')">
       ← Back to Map
@@ -181,12 +181,12 @@
 
     <div class="page-heading">
       <h1>Street Width Measurements</h1>
-      <p>Available measurements for your selected street or location.</p>
+      <p>Available measurements for your selected street segment.</p>
     </div>
 
     <div class="content-card">
       <span class="selected-label">SELECTED STREET OR LOCATION</span>
-      <h2 id="detail-street">West 70th Street, Manhattan</h2>
+      <h2 id="detail-street">No street selected</h2>
 
       <div class="sidebar-divider"></div>
 
@@ -195,7 +195,7 @@
       <div class="detail-metrics">
         <div class="metric-card primary-metric">
           <span>Sidewalk Width</span>
-          <strong id="detail-sidewalk">14.8 ft</strong>
+          <strong id="detail-sidewalk">N/A</strong>
         </div>
 
         <div class="metric-card">
@@ -210,7 +210,7 @@
       </div>
 
       <p class="measurement-note" id="detail-note">
-        Demonstration measurement only.
+        Measurements are approximate and subject to data availability.
       </p>
 
       <button class="btn-primary" onclick="showPage('details')">
@@ -219,6 +219,7 @@
     </div>
   </section>
 
+  <!-- ABOUT DATA PAGE -->
   <section id="details" class="page content-page">
     <div class="page-heading">
       <span class="eyebrow">PROJECT INFORMATION</span>
@@ -227,20 +228,42 @@
     </div>
 
     <div class="content-card">
+
+      <div class="info-section">
+        <h2>Project Overview</h2>
+        <p>
+          SWROW is a GIS-based web application designed to
+          visualize available sidewalk, roadbed, and
+          right-of-way width measurements through an
+          interactive map.
+        </p>
+      </div>
+
       <div class="info-section">
         <h2>Data Sources</h2>
         <p>NYC OTI Roadbed Dataset</p>
         <p>NYC Sidewalk Polygons</p>
-        <p>Cyclomedia StreetSmart Imagery</p>
-        <p>NYC DCP LION (under evaluation)</p>
+        <p>NYC DCP LION Street Centerline Dataset</p>
+        <p>Cyclomedia StreetSmart Imagery (manual measurement reference)</p>
       </div>
 
       <div class="info-section">
         <h2>Measurement Methods</h2>
         <p>
-          Manual GIS measurements and automated perpendicular
-          cross-sections are used to estimate street and
-          sidewalk widths.
+          Manual measurements and automated perpendicular
+          cross-sections (transects) are used to estimate
+          street widths. Processed measurements are associated
+          with street segments and displayed through the
+          interactive map.
+        </p>
+      </div>
+
+      <div class="info-section">
+        <h2>Geographic Coverage</h2>
+        <p>
+          The current study area focuses on selected street
+          segments within the Upper West Side of Manhattan,
+          New York City.
         </p>
       </div>
 
@@ -250,22 +273,37 @@
           <span>Python</span>
           <span>GeoPandas</span>
           <span>Shapely</span>
-          <span>Folium</span>
-          <span>Leaflet.js</span>
           <span>QGIS</span>
+          <span>Leaflet.js</span>
+          <span>HTML</span>
+          <span>CSS</span>
+          <span>JavaScript</span>
         </div>
       </div>
 
       <div class="info-section">
         <h2>Measurement Units</h2>
-        <p>Feet (ft) and Meters (m)</p>
+        <p>All displayed width measurements are expressed in feet (ft).</p>
+      </div>
+
+      <div class="info-section">
+        <h2>Data Limitations</h2>
+        <p>
+          Measurements are approximate and depend on the
+          availability and quality of the source GIS data.
+          Some street segments may have missing measurements,
+          displayed as N/A. The current study focuses on
+          street segments rather than intersection geometry.
+        </p>
       </div>
 
       <div class="info-section">
         <h2>Project Status</h2>
         <p>
-          Frontend prototype. Real GIS measurements and street
-          segment data will be integrated in a later stage.
+          Functional web-based minimum viable product (MVP)
+          with integrated GIS data, interactive mapping,
+          street search, width visualization, and
+          mobile-responsive design.
         </p>
       </div>
 
@@ -275,11 +313,11 @@
     </div>
   </section>
 
-  
+ 
   <footer>
     <div class="footer-inner">
       <span>SWROW | Street Width Explorer</span>
-      <span>GIS Web Application Prototype • 2026</span>
+      <span>NYC DOT Internship Project • 2026</span>
     </div>
   </footer>
 
