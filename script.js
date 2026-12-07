@@ -1,9 +1,19 @@
+
 let map;
 let streetLayer;
 let transectLayer;
 let sidewalkLayer;
 let layerControl;
 let searchMarker;
+let refreshTimer;
+
+const tileRoots = {
+  streets: "./data/citywide_individual/tiles/streets/",
+  transects: "./data/citywide_individual/tiles/transects/",
+  polygons: "./data/citywide/tiles/polygons/"
+};
+
+const tileStates = {};
 
 let selectedLocation = {
   name: "Select a street segment",
@@ -11,24 +21,17 @@ let selectedLocation = {
   sidewalk: "N/A",
   roadbed: "N/A",
   row: "N/A",
-  note: "Click a blue street segment or orange sidewalk transect."
+  note: "Click a blue street or an orange sidewalk transect to view measurements."
 };
 
-
-
-
 function showPage(pageId) {
-
   document.querySelectorAll(".page").forEach(page => {
     page.classList.remove("active");
   });
 
   const selectedPage = document.getElementById(pageId);
 
-  if (!selectedPage) {
-    console.error("Page not found:", pageId);
-    return;
-  }
+  if (!selectedPage) return;
 
   selectedPage.classList.add("active");
 
@@ -40,7 +43,6 @@ function showPage(pageId) {
   });
 
   window.scrollTo(0, 0);
-
   updateMeasurements();
 
   if (pageId === "explore") {
@@ -48,22 +50,12 @@ function showPage(pageId) {
   }
 }
 
-
-
-
 function initializeMap() {
-
   if (!map) {
-
     map = L.map("map", {
-      zoomControl: true
-    }).setView(
-      [40.7765, -73.9805],
-      15
-    );
-
-
-  
+      zoomControl: true,
+      preferCanvas: false
+    }).setView([40.7765, -73.9805], 15);
 
     const streetMap = L.tileLayer(
       "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -74,9 +66,6 @@ function initializeMap() {
       }
     );
 
-
-    
-
     const satelliteMap = L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
       {
@@ -85,16 +74,10 @@ function initializeMap() {
       }
     );
 
-
     const baseMaps = {};
-
     let defaultMap = streetMap;
 
-
-  
-
     if (window.CARTO_API_KEY) {
-
       const cartoMap = L.tileLayer(
         `https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png?key=${encodeURIComponent(window.CARTO_API_KEY)}`,
         {
@@ -105,32 +88,20 @@ function initializeMap() {
       );
 
       baseMaps["Black & White (CARTO)"] = cartoMap;
-
       defaultMap = cartoMap;
     }
 
     baseMaps["Street Map"] = streetMap;
-
     baseMaps["Satellite Imagery"] = satelliteMap;
 
     defaultMap.addTo(map);
 
-
-  
-
     map.createPane("sidewalkPane");
-
     map.getPane("sidewalkPane").style.zIndex = 350;
-
     map.getPane("sidewalkPane").style.pointerEvents = "none";
 
-
     map.createPane("transectsPane");
-
     map.getPane("transectsPane").style.zIndex = 450;
-
-
-   
 
     layerControl = L.control.layers(
       baseMaps,
@@ -141,25 +112,37 @@ function initializeMap() {
       }
     ).addTo(map);
 
-
-   
-
     loadStreetSegments();
-
     loadSidewalkTransects();
-
     loadSidewalkPolygons();
 
+    map.on("moveend zoomend", scheduleRefresh);
+
+    map.on("overlayadd overlayremove", function() {
+      refreshAllLayers();
+    });
   }
 
   map.invalidateSize();
+  scheduleRefresh();
 }
 
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
 
+  refreshTimer = setTimeout(
+    refreshAllLayers,
+    150
+  );
+}
 
+function refreshAllLayers() {
+  Object.keys(tileStates).forEach(name => {
+    refreshTiles(name);
+  });
+}
 
 function formatWidth(value) {
-
   if (
     value == null ||
     !Number.isFinite(Number(value)) ||
@@ -171,457 +154,491 @@ function formatWidth(value) {
   return Number(value).toFixed(1) + " ft";
 }
 
-
-
-
-async function loadStreetSegments() {
-
-  try {
-
-    console.log("Loading street dataset...");
-
-    const response = await fetch(
-      "./data/streets_final.geojson"
-    );
-
-    if (!response.ok) {
-      throw new Error(
-        "Failed to load streets_final.geojson"
-      );
-    }
-
-    const data = await response.json();
-
-    streetLayer = L.geoJSON(data, {
-
-      style: {
-        color: "#1769b2",
-        weight: 6,
-        opacity: 0.9
-      },
-
-      bubblingMouseEvents: false,
-
-      onEachFeature: function(feature, layer) {
-
-        const p = feature.properties || {};
-
-        const streetName =
-          p.Street || "Unnamed Street";
-
-        const segmentID =
-          p.SegmentID ?? "N/A";
-
-        const objectID =
-          p.Object_ID ?? "N/A";
-
-
-      
-
-        const tooltipContent =
-          document.createElement("div");
-
-        tooltipContent.textContent = streetName;
-
-        layer.bindTooltip(tooltipContent, {
-          sticky: true
-        });
-
-
-       
-
-        const popupContent =
-          document.createElement("div");
-
-        const popupTitle =
-          document.createElement("strong");
-
-        popupTitle.textContent = streetName;
-
-        const popupObjectID =
-          document.createElement("div");
-
-        popupObjectID.textContent =
-          "Object_ID: " + objectID;
-
-        const popupSegmentID =
-          document.createElement("div");
-
-        popupSegmentID.textContent =
-          "SegmentID: " + segmentID;
-
-        const popupSidewalk =
-          document.createElement("div");
-
-        popupSidewalk.textContent =
-          "Sidewalk: " + formatWidth(p.avg_width_ft);
-
-        const popupRoadbed =
-          document.createElement("div");
-
-        popupRoadbed.textContent =
-          "Roadbed: " + formatWidth(p.roadbed_est_ft);
-
-        const popupROW =
-          document.createElement("div");
-
-        popupROW.textContent =
-          "Right-of-Way: " + formatWidth(p.row_est_ft);
-
-        popupContent.append(
-          popupTitle,
-          popupObjectID,
-          popupSegmentID,
-          popupSidewalk,
-          popupRoadbed,
-          popupROW
-        );
-
-        layer.bindPopup(popupContent);
-
-
-      
-
-        layer.on("click", function(event) {
-
-          if (event.originalEvent) {
-            L.DomEvent.stopPropagation(
-              event.originalEvent
-            );
-          }
-
-          console.log(
-            "Clicked street:",
-            streetName,
-            "Object ID:",
-            objectID,
-            "Segment ID:",
-            segmentID
-          );
-
-          selectedLocation = {
-
-            name: streetName,
-
-            borough: "Manhattan, NYC",
-
-            sidewalk: formatWidth(p.avg_width_ft),
-
-            roadbed: formatWidth(p.roadbed_est_ft),
-
-            row: formatWidth(p.row_est_ft),
-
-            note:
-              "Object_ID: " + objectID +
-              " | SegmentID: " + segmentID +
-              " | Median: " + formatWidth(p.median_width_ft) +
-              " | Min: " + formatWidth(p.min_width_ft) +
-              " | Max: " + formatWidth(p.max_width_ft) +
-              " | Transects: " + (p.transect_count ?? 0)
-
-          };
-
-          updateMeasurements();
-
-          streetLayer.resetStyle();
-
-          layer.setStyle({
-            color: "#f59e0b",
-            weight: 9,
-            opacity: 1
-          });
-
-          layer.bringToFront();
-
-          if (event.latlng) {
-            layer.openPopup(event.latlng);
-          } else {
-            layer.openPopup();
-          }
-
-        });
-
-      }
-
-    }).addTo(map);
-
-
-    const bounds = streetLayer.getBounds();
-
-    if (bounds.isValid()) {
-
-      map.fitBounds(bounds, {
-        padding: [20, 20]
-      });
-
-    }
-
-    console.log(
-      "Successfully loaded",
-      streetLayer.getLayers().length,
-      "street segments."
-    );
-
-  } catch (error) {
-
-    console.error(
-      "Error loading street segments:",
-      error
-    );
-
-    const status =
-      document.getElementById("search-status");
-
-    if (status) {
-
-      status.textContent =
-        "Unable to load street data. Check streets_final.geojson.";
-
-    }
-
+function setStatus(message) {
+  const status = document.getElementById("search-status");
+
+  if (status) {
+    status.textContent = message;
   }
-
 }
 
-
-
-
-async function loadSidewalkTransects() {
-
-  try {
-
-    console.log("Loading sidewalk transects...");
-
-    const response = await fetch(
-      "./data/transects_v2.geojson"
-    );
-
-    if (!response.ok) {
-
-      throw new Error(
-        "Failed to load transects_v2.geojson"
-      );
-
-    }
-
-    const data = await response.json();
-
-    transectLayer = L.geoJSON(data, {
-
-      pane: "transectsPane",
-
-      style: {
-        color: "#e87917",
-        weight: 3,
-        opacity: 0.9
-      },
-
-      bubblingMouseEvents: false,
-
-      onEachFeature: function(feature, layer) {
-
-        const p = feature.properties || {};
-
-        const widthText =
-          formatWidth(p.width_ft);
-
-        const objectID =
-          p.Object_ID ?? "N/A";
-
-
-       
-
-        const tooltipContent =
-          document.createElement("span");
-
-        tooltipContent.textContent =
-          "Sidewalk Width: " + widthText;
-
-        layer.bindTooltip(tooltipContent, {
-          sticky: true
-        });
-
-
-       
-
-        const popupContent =
-          document.createElement("div");
-
-        const popupTitle =
-          document.createElement("strong");
-
-        popupTitle.textContent =
-          "Sidewalk Transect";
-
-        const popupWidth =
-          document.createElement("div");
-
-        popupWidth.textContent =
-          "Width: " + widthText;
-
-        const popupID =
-          document.createElement("div");
-
-        popupID.textContent =
-          "Street Object ID: " + objectID;
-
-        popupContent.append(
-          popupTitle,
-          popupWidth,
-          popupID
-        );
-
-        layer.bindPopup(popupContent);
-
-
-      
-
-        layer.on("click", function(event) {
-
-          if (event.originalEvent) {
-
-            L.DomEvent.stopPropagation(
-              event.originalEvent
-            );
-
-          }
-
-          console.log(
-            "Selected sidewalk transect:",
-            objectID,
-            widthText
-          );
-
-          selectedLocation = {
-
-            name: "Sidewalk Transect",
-
-            borough: "Manhattan, NYC",
-
-            sidewalk: widthText,
-
-            roadbed: "N/A",
-
-            row: "N/A",
-
-            note:
-              "Street Object ID: " + objectID +
-              " | Individual clipped sidewalk transect measurement."
-
-          };
-
-          updateMeasurements();
-
-          transectLayer.resetStyle();
-
-          layer.setStyle({
-            color: "#d9480f",
-            weight: 6,
-            opacity: 1
-          });
-
-          layer.openPopup(event.latlng);
-
-        });
-
-      }
-
-    }).addTo(map);
-
-
-    
-
-    layerControl.addOverlay(
-      transectLayer,
-      "Sidewalk Transects"
-    );
-
-    console.log(
-      "Successfully loaded",
-      transectLayer.getLayers().length,
-      "sidewalk transects."
-    );
-
-  } catch (error) {
-
-    console.error(
-      "Error loading sidewalk transects:",
-      error
-    );
-
-  }
-
+function createTextElement(tag, content) {
+  const element = document.createElement(tag);
+  element.textContent = content;
+  return element;
 }
 
-
-
-
-async function loadSidewalkPolygons() {
-
+async function registerTileLayer(
+  name,
+  layer,
+  minZoom,
+  maxTiles,
+  cacheLimit
+) {
   try {
-
-    console.log("Loading sidewalk polygons...");
-
     const response = await fetch(
-      "./data/sidewalk_row.geojson"
+      tileRoots[name] + "index.json"
     );
 
     if (!response.ok) {
-
-      throw new Error(
-        "Failed to load sidewalk_row.geojson"
-      );
-
+      throw new Error("Unable to load " + name + " index.");
     }
 
-    const data = await response.json();
+    const index = await response.json();
 
-    sidewalkLayer = L.geoJSON(data, {
+    tileStates[name] = {
+      layer: layer,
+      size: index.grid_size,
+      ids: new Set(index.tiles),
+      minZoom: minZoom,
+      maxTiles: maxTiles,
+      cacheLimit: cacheLimit,
+      cache: new Map(),
+      controller: null,
+      request: 0,
+      signature: null
+    };
 
-      pane: "sidewalkPane",
+    await refreshTiles(name);
 
-      interactive: false,
+  } catch (error) {
+    console.error(name + " index error:", error);
+    setStatus("Unable to initialize " + name + " data.");
+  }
+}
 
-      style: {
-        color: "#15803d",
-        weight: 1,
-        opacity: 0.9,
-        fillColor: "#22c55e",
-        fillOpacity: 0.35
+async function refreshTiles(name) {
+  const state = tileStates[name];
+
+  if (!state) return;
+
+  const request = ++state.request;
+
+  if (state.controller) {
+    state.controller.abort();
+  }
+
+  state.controller = new AbortController();
+
+  const signal = state.controller.signal;
+
+  if (
+    !map.hasLayer(state.layer) ||
+    map.getZoom() < state.minZoom
+  ) {
+    state.layer.clearLayers();
+    state.signature = null;
+
+    if (name === "streets") {
+      setStatus("Zoom in to see street measurements.");
+    }
+
+    return;
+  }
+
+  const bounds = map.getBounds();
+  const size = state.size;
+  const ids = [];
+
+  const xStart = Math.floor(bounds.getWest() / size);
+  const xEnd = Math.floor(bounds.getEast() / size);
+  const yStart = Math.floor(bounds.getSouth() / size);
+  const yEnd = Math.floor(bounds.getNorth() / size);
+
+  for (let x = xStart; x <= xEnd; x++) {
+    for (let y = yStart; y <= yEnd; y++) {
+      const id = `${x}_${y}`;
+
+      if (state.ids.has(id)) {
+        ids.push(id);
       }
+    }
+  }
 
+  if (ids.length > state.maxTiles) {
+    state.layer.clearLayers();
+    state.signature = null;
+
+    if (name === "streets") {
+      setStatus("Zoom in further to load measurements.");
+    }
+
+    return;
+  }
+
+  const signature = ids.sort().join("|");
+
+  if (state.signature === signature) {
+    return;
+  }
+
+  try {
+    const results = await Promise.all(
+      ids.map(async id => {
+        if (state.cache.has(id)) {
+          const cached = state.cache.get(id);
+
+          state.cache.delete(id);
+          state.cache.set(id, cached);
+
+          return cached;
+        }
+
+        const response = await fetch(
+          tileRoots[name] + id + ".geojson",
+          { signal }
+        );
+
+        if (!response.ok) {
+          throw new Error("Unable to load tile " + id);
+        }
+
+        const data = await response.json();
+
+        if (!signal.aborted) {
+          state.cache.set(id, data);
+
+          while (state.cache.size > state.cacheLimit) {
+            state.cache.delete(
+              state.cache.keys().next().value
+            );
+          }
+        }
+
+        return data;
+      })
+    );
+
+    if (
+      request !== state.request ||
+      signal.aborted ||
+      !map.hasLayer(state.layer)
+    ) {
+      return;
+    }
+
+    const unique = new Map();
+
+    for (const data of results) {
+      for (const feature of data.features) {
+        const properties = feature.properties || {};
+
+        const id = name === "streets"
+          ? properties.Object_ID
+          : feature.id;
+
+        const key = id == null
+          ? JSON.stringify(feature)
+          : String(id);
+
+        unique.set(key, feature);
+      }
+    }
+
+    state.layer.clearLayers();
+
+    state.layer.addData({
+      type: "FeatureCollection",
+      features: [...unique.values()]
     });
 
+    state.signature = signature;
 
-   
-
-    layerControl.addOverlay(
-      sidewalkLayer,
-      "Sidewalk Polygons"
-    );
+    if (name === "streets") {
+      if (unique.size > 0) {
+        setStatus("Click a blue street or orange sidewalk transect.");
+      } else {
+        setStatus("No street records in this map area.");
+      }
+    }
 
     console.log(
-      "Successfully loaded",
-      sidewalkLayer.getLayers().length,
-      "sidewalk polygons."
+      "Loaded " + name + ":",
+      unique.size
     );
 
   } catch (error) {
+    if (
+      request !== state.request ||
+      error.name === "AbortError"
+    ) {
+      return;
+    }
 
-    console.error(
-      "Error loading sidewalk polygons:",
-      error
+    state.layer.clearLayers();
+    state.signature = null;
+
+    console.error(name + " tile error:", error);
+
+    setStatus(
+      "Unable to load " + name + ". Move the map to retry."
     );
-
   }
-
 }
 
+function loadStreetSegments() {
+  streetLayer = L.geoJSON(null, {
+    style: {
+      color: "#1769b2",
+      weight: 6,
+      opacity: 0.9
+    },
 
+    bubblingMouseEvents: false,
 
+    onEachFeature: function(feature, layer) {
+      const p = feature.properties || {};
+
+      const streetName = p.Street || "Unnamed Street";
+      const segmentID = p.SegmentID ?? "N/A";
+      const objectID = p.Object_ID ?? "N/A";
+      const borough = p.borough || p.Borough || "NYC";
+
+      const leftSidewalk = formatWidth(
+        p.left_avg_width_ft
+      );
+
+      const rightSidewalk = formatWidth(
+        p.right_avg_width_ft
+      );
+
+      const roadbed = formatWidth(p.roadbed_est_ft);
+      const row = formatWidth(p.row_est_ft);
+
+      const tooltipContent = createTextElement(
+        "div",
+        streetName
+      );
+
+      layer.bindTooltip(tooltipContent, {
+        sticky: true
+      });
+
+      const popupContent = document.createElement("div");
+
+      popupContent.append(
+        createTextElement("strong", streetName),
+        createTextElement("div", borough),
+        createTextElement("div", "Object_ID: " + objectID),
+        createTextElement("div", "SegmentID: " + segmentID),
+        createTextElement("div", "Left Sidewalk Avg: " + leftSidewalk),
+        createTextElement("div", "Right Sidewalk Avg: " + rightSidewalk),
+        createTextElement("div", "Roadbed (est.): " + roadbed),
+        createTextElement("div", "Right-of-Way (est.): " + row)
+      );
+
+      layer.bindPopup(popupContent);
+
+      layer.on("click", function(event) {
+        if (event.originalEvent) {
+          L.DomEvent.stopPropagation(event.originalEvent);
+        }
+
+        selectedLocation = {
+          name: streetName,
+          borough: borough,
+          sidewalk: "Select transect",
+          roadbed: roadbed,
+          row: row,
+          note:
+            "Object_ID: " + objectID +
+            " | SegmentID: " + segmentID +
+            " | Left sidewalk average: " + leftSidewalk +
+            " | Right sidewalk average: " + rightSidewalk +
+            " | Left transects: " + (p.left_transect_count ?? 0) +
+            " | Right transects: " + (p.right_transect_count ?? 0) +
+            " | Click an orange transect for its individual width. Roadbed and ROW are estimates."
+        };
+
+        updateMeasurements();
+
+        streetLayer.resetStyle();
+
+        if (transectLayer) {
+          transectLayer.resetStyle();
+        }
+
+        layer.setStyle({
+          color: "#f59e0b",
+          weight: 9,
+          opacity: 1
+        });
+
+        layer.bringToFront();
+
+        if (event.latlng) {
+          layer.openPopup(event.latlng);
+        } else {
+          layer.openPopup();
+        }
+      });
+    }
+  }).addTo(map);
+
+  registerTileLayer(
+    "streets",
+    streetLayer,
+    12,
+    250,
+    64
+  );
+}
+
+function findStreetProperties(objectID) {
+  let result = null;
+
+  if (!streetLayer) return result;
+
+  streetLayer.eachLayer(function(layer) {
+    const p = layer.feature.properties || {};
+
+    if (String(p.Object_ID) === String(objectID)) {
+      result = p;
+    }
+  });
+
+  return result;
+}
+
+function loadSidewalkTransects() {
+  transectLayer = L.geoJSON(null, {
+    pane: "transectsPane",
+
+    style: {
+      color: "#e87917",
+      weight: 3,
+      opacity: 0.9
+    },
+
+    bubblingMouseEvents: false,
+
+    onEachFeature: function(feature, layer) {
+      const p = feature.properties || {};
+
+      const widthText = formatWidth(p.width_ft);
+      const objectID = p.Object_ID ?? "N/A";
+      const segmentID = p.SegmentID ?? "N/A";
+      const side = p.side || "Unknown";
+
+      const tooltipContent = createTextElement(
+        "span",
+        "Sidewalk Transect: " + widthText
+      );
+
+      layer.bindTooltip(tooltipContent, {
+        sticky: true
+      });
+
+      const popupContent = document.createElement("div");
+
+      popupContent.append(
+        createTextElement("strong", "Sidewalk Transect"),
+        createTextElement("div", "Width: " + widthText),
+        createTextElement("div", "Side: " + side),
+        createTextElement("div", "Object_ID: " + objectID),
+        createTextElement("div", "SegmentID: " + segmentID)
+      );
+
+      layer.bindPopup(popupContent);
+
+      layer.on("click", function(event) {
+        if (event.originalEvent) {
+          L.DomEvent.stopPropagation(event.originalEvent);
+        }
+
+        const street = findStreetProperties(objectID);
+
+        const borough =
+          street?.borough ||
+          street?.Borough ||
+          p.borough ||
+          p.Borough ||
+          "New York City";
+
+        const streetName =
+          street?.Street || "Sidewalk Transect";
+
+        selectedLocation = {
+          name: streetName,
+          borough: borough,
+          sidewalk: widthText,
+          roadbed: "N/A",
+          row: "N/A",
+          note:
+            "Object_ID: " + objectID +
+            " | SegmentID: " + segmentID +
+            " | Side: " + side +
+            " | Individual sidewalk transect width. Side is relative to the street centerline direction."
+        };
+
+        updateMeasurements();
+
+        transectLayer.resetStyle();
+
+        if (streetLayer) {
+          streetLayer.resetStyle();
+        }
+
+        layer.setStyle({
+          color: "#d9480f",
+          weight: 6,
+          opacity: 1
+        });
+
+        layer.bringToFront();
+
+        if (event.latlng) {
+          layer.openPopup(event.latlng);
+        } else {
+          layer.openPopup();
+        }
+      });
+    }
+  }).addTo(map);
+
+  layerControl.addOverlay(
+    transectLayer,
+    "Sidewalk Transects (Zoom 15+)"
+  );
+
+  registerTileLayer(
+    "transects",
+    transectLayer,
+    15,
+    30,
+    20
+  );
+}
+
+function loadSidewalkPolygons() {
+  sidewalkLayer = L.geoJSON(null, {
+    pane: "sidewalkPane",
+    interactive: false,
+
+    style: {
+      color: "#15803d",
+      weight: 1,
+      opacity: 0.9,
+      fillColor: "#22c55e",
+      fillOpacity: 0.35
+    }
+  });
+
+  layerControl.addOverlay(
+    sidewalkLayer,
+    "Sidewalk Polygons (Zoom 18+)"
+  );
+
+  registerTileLayer(
+    "polygons",
+    sidewalkLayer,
+    18,
+    8,
+    6
+  );
+}
 
 function updateMeasurements() {
-
   const street = selectedLocation;
 
   document.getElementById("selected-street").textContent =
@@ -656,87 +673,59 @@ function updateMeasurements() {
 
   document.getElementById("detail-note").textContent =
     street.note;
-
 }
 
-
-
-
 async function searchStreet() {
-
-  const input =
-    document.getElementById("search");
-
+  const input = document.getElementById("search");
   const query = input.value.trim();
 
-  const status =
-    document.getElementById("search-status");
-
   if (!query) {
-
-    status.textContent =
-      "Please enter a street name.";
-
+    setStatus("Please enter a street name.");
     return;
-
   }
 
-
-  
+  if (!map) {
+    setStatus("Open the Explore page first.");
+    return;
+  }
 
   if (streetLayer) {
-
     let foundLayer = null;
 
     streetLayer.eachLayer(function(layer) {
-
       if (foundLayer) return;
 
-      const properties =
-        layer.feature.properties || {};
+      const properties = layer.feature.properties || {};
 
       const streetName =
         (properties.Street || "").toLowerCase();
 
       if (streetName.includes(query.toLowerCase())) {
-
         foundLayer = layer;
-
       }
-
     });
 
     if (foundLayer) {
-
       const bounds = foundLayer.getBounds();
 
       if (bounds.isValid()) {
-
         map.fitBounds(bounds, {
           maxZoom: 17,
           padding: [40, 40]
         });
-
       }
 
       foundLayer.fire("click");
 
-      status.textContent =
-        "Street found in the loaded GIS dataset.";
+      setStatus("Street found in the loaded GIS dataset.");
 
       return;
-
     }
-
   }
 
-
-  
-
-  status.textContent = "Searching NYC...";
+  setStatus("Searching NYC...");
 
   try {
-
     const url =
       "https://nominatim.openstreetmap.org/search?" +
       new URLSearchParams({
@@ -751,97 +740,59 @@ async function searchStreet() {
     const response = await fetch(url);
 
     if (!response.ok) {
-
-      throw new Error(
-        "Search service unavailable."
-      );
-
+      throw new Error("Search service unavailable.");
     }
 
     const results = await response.json();
 
     if (results.length === 0) {
-
-      status.textContent =
-        "No NYC location found. Try another street.";
-
+      setStatus("No NYC location found. Try another street.");
       return;
-
     }
 
     const result = results[0];
 
     const lat = parseFloat(result.lat);
-
     const lng = parseFloat(result.lon);
 
     selectedLocation = {
-
       name: query,
-
       borough: "NYC",
-
       sidewalk: "N/A",
-
       roadbed: "N/A",
-
       row: "N/A",
-
-      note:
-        "Location found, but width data is not available."
-
+      note: "Location found. Select a nearby blue street or orange sidewalk transect to view measurements."
     };
 
     updateMeasurements();
 
-    map.setView([lat, lng], 16);
+    map.setView([lat, lng], 17);
 
     if (searchMarker) {
-
       map.removeLayer(searchMarker);
-
     }
 
-    searchMarker = L.marker(
-      [lat, lng]
-    ).addTo(map);
+    searchMarker = L.marker([lat, lng]).addTo(map);
 
     searchMarker.bindPopup(
-      document.createTextNode(result.display_name)
+      createTextElement("div", result.display_name)
     ).openPopup();
 
-    status.textContent =
-      "Location found. No verified measurements available.";
-
-  } catch (error) {
-
-    console.error(
-      "Street search error:",
-      error
+    setStatus(
+      "Location found. Click a blue street or orange sidewalk transect."
     );
 
-    status.textContent =
-      "Search unavailable. Please try again.";
-
+  } catch (error) {
+    console.error("Street search error:", error);
+    setStatus("Search unavailable. Please try again.");
   }
-
 }
-
-
-
 
 document.getElementById("search")
   .addEventListener("keydown", function(event) {
-
     if (event.key === "Enter") {
-
       searchStreet();
-
     }
-
   });
-
-
-
 
 updateMeasurements();

@@ -26,7 +26,6 @@
     </div>
   </header>
 
- 
   <section id="home" class="page active">
     <div class="hero">
       <div class="hero-content">
@@ -35,8 +34,9 @@
         <h1>Understanding NYC streets, one segment at a time.</h1>
 
         <p>
-          Explore sidewalk, roadbed, and right-of-way
-          measurements using an interactive geographic map.
+          Explore individual sidewalk widths, estimated roadbed,
+          and right-of-way measurements using an interactive
+          geographic map.
         </p>
 
         <button class="btn-primary" onclick="showPage('explore')">
@@ -74,13 +74,13 @@
       <div class="feature-card">
         <div class="feature-icon">🗺️</div>
         <h3>Interactive Street Map</h3>
-        <p>Explore selected street segments within the Upper West Side of Manhattan.</p>
+        <p>Explore street segments across all five boroughs of New York City.</p>
       </div>
 
       <div class="feature-card">
         <div class="feature-icon">📏</div>
         <h3>Width Measurements</h3>
-        <p>View available sidewalk, roadbed, and right-of-way measurements.</p>
+        <p>View individual sidewalk widths, estimated roadbed widths, and right-of-way measurements.</p>
       </div>
 
       <div class="feature-card">
@@ -91,19 +91,17 @@
     </div>
   </section>
 
-
   <section id="explore" class="page dashboard-page">
     <div class="page-heading">
       <h1>Explore NYC Streets</h1>
-      <p>Search for a street or select a street segment to explore available width measurements.</p>
+      <p>Search for a street or select a street segment or individual sidewalk transect to explore available width measurements.</p>
     </div>
 
     <div class="dashboard">
 
-      
       <aside class="sidebar">
         <h2>Street Explorer</h2>
-        <p class="muted">Explore streets within the current study area.</p>
+        <p class="muted">Explore streets across all five boroughs of New York City.</p>
 
         <label for="search">Search Street</label>
         <div class="search-group">
@@ -121,7 +119,7 @@
 
         <div class="selected-label">SELECTED LOCATION</div>
         <h3 id="selected-street">No street selected</h3>
-        <p id="selected-borough" class="muted">Manhattan, NYC</p>
+        <p id="selected-borough" class="muted">New York City</p>
 
         <div class="sidebar-divider"></div>
 
@@ -145,7 +143,7 @@
         </div>
 
         <p id="measurement-note" class="measurement-note">
-          Select a street segment to view available measurements.
+          Select a street segment or an individual sidewalk transect to view available measurements.
         </p>
 
         <button class="btn-outline full-width" onclick="showPage('measurements')">
@@ -153,12 +151,11 @@
         </button>
       </aside>
 
-      <!-- MAP PANEL -->
       <div class="map-panel">
         <div class="map-toolbar">
           <div>
             <h3>Interactive Street Map</h3>
-            <p>Upper West Side • Manhattan, NYC</p>
+            <p>New York City • All Five Boroughs</p>
           </div>
           <span class="map-tag">Map Explorer</span>
         </div>
@@ -166,14 +163,13 @@
         <div id="map"></div>
 
         <div class="map-footer">
-          <span>Select a street segment to inspect its measurements.</span>
-          <span id="map-coordinates">Manhattan, NYC</span>
+          <span>Select a street segment or sidewalk transect to inspect its measurements.</span>
+          <span id="map-coordinates">New York City</span>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- MEASUREMENTS PAGE -->
   <section id="measurements" class="page content-page">
     <button class="back-link" onclick="showPage('explore')">
       ← Back to Map
@@ -181,7 +177,7 @@
 
     <div class="page-heading">
       <h1>Street Width Measurements</h1>
-      <p>Available measurements for your selected street segment.</p>
+      <p>Available measurements for your selected street segment or individual sidewalk transect.</p>
     </div>
 
     <div class="content-card">
@@ -219,7 +215,6 @@
     </div>
   </section>
 
-  <!-- ABOUT DATA PAGE -->
   <section id="details" class="page content-page">
     <div class="page-heading">
       <span class="eyebrow">PROJECT INFORMATION</span>
@@ -233,38 +228,49 @@
         <h2>Project Overview</h2>
         <p>
           SWROW is a GIS-based web application designed to
-          visualize available sidewalk, roadbed, and
-          right-of-way width measurements through an
-          interactive map.
+          visualize individual sidewalk widths, estimated roadbed
+          widths, and right-of-way measurements through an
+          interactive map across New York City.
         </p>
       </div>
 
       <div class="info-section">
         <h2>Data Sources</h2>
-        <p>NYC OTI Roadbed Dataset</p>
         <p>NYC Sidewalk Polygons</p>
         <p>NYC DCP LION Street Centerline Dataset</p>
+        <p>Processed Sidewalk Transect Dataset</p>
         <p>Cyclomedia StreetSmart Imagery (manual measurement reference)</p>
       </div>
 
       <div class="info-section">
         <h2>Measurement Methods</h2>
         <p>
-          Manual measurements and automated perpendicular
-          cross-sections (transects) are used to estimate
-          street widths. Processed measurements are associated
-          with street segments and displayed through the
-          interactive map.
+          Automated perpendicular cross-sections (transects)
+          are used to calculate individual sidewalk widths.
+          Sidewalk measurements are separated and classified
+          by side using street centerline geometry.
+          Each individual sidewalk transect can be selected
+          independently through the interactive map.
+        </p>
+        <p>
+          Roadbed widths are estimated using available LION
+          street-width attributes. Right-of-way widths are
+          estimated by adding the estimated roadbed width
+          and the average sidewalk widths on both sides
+          of the street.
         </p>
       </div>
 
       <div class="info-section">
         <h2>Geographic Coverage</h2>
         <p>
-          The current study area focuses on selected street
-          segments within the Upper West Side of Manhattan,
-          New York City.
+          The application covers all five boroughs of
+          New York City: Manhattan, Brooklyn, Queens,
+          the Bronx, and Staten Island.
         </p>
+        <p>143,034 street segments</p>
+        <p>975,476 individual sidewalk transect parts</p>
+        <p>89,726 street segments with measurements for both sidewalks</p>
       </div>
 
       <div class="info-section">
@@ -292,8 +298,20 @@
           Measurements are approximate and depend on the
           availability and quality of the source GIS data.
           Some street segments may have missing measurements,
-          displayed as N/A. The current study focuses on
-          street segments rather than intersection geometry.
+          displayed as N/A. Ambiguous sidewalk transect parts
+          are excluded from the calculations.
+        </p>
+        <p>
+          Left and right sidewalk classifications are relative
+          to the street centerline direction. The application
+          focuses on street segments rather than intersection
+          geometry.
+        </p>
+        <p>
+          Roadbed and right-of-way estimates are associated
+          with street segments rather than individual sidewalk
+          transects. Citywide measurements have not been
+          independently validated.
         </p>
       </div>
 
@@ -301,8 +319,10 @@
         <h2>Project Status</h2>
         <p>
           Functional web-based minimum viable product (MVP)
-          with integrated GIS data, interactive mapping,
-          street search, width visualization, and
+          with citywide GIS data integration, individual
+          sidewalk measurements, interactive mapping,
+          street search, switchable basemaps, toggleable
+          sidewalk polygons, width visualization, and
           mobile-responsive design.
         </p>
       </div>
@@ -313,7 +333,6 @@
     </div>
   </section>
 
- 
   <footer>
     <div class="footer-inner">
       <span>SWROW | Street Width Explorer</span>
