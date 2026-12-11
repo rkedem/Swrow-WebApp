@@ -133,8 +133,7 @@ Successfully developed and deployed a functional citywide Minimum Viable Product
 
 ## Team
 
-**NYC Department of Transportation (NYC DOT)**  
-Asset Management Unit  
+**NYC Department of Transportation (NYC DOT)**   
 Fall 2026 Internship Project
 
 ### Project Team
